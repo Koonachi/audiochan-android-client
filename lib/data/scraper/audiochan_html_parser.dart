@@ -184,13 +184,14 @@ class AudiochanHtmlParser {
 
     final mainEl = doc.querySelector('main') ?? doc.body ?? doc.documentElement!;
 
-    // Extract tags and audience badges from header/badge containers.
+    // Extract tags and audience badges from header/badge containers (`data-value` or `#`).
     final audienceBadges = <String>[];
     final tags = <String>[];
     bool isSfw = true;
 
-    for (final el in mainEl.querySelectorAll('a, button, span')) {
-      final text = _normalizeTagText(el.text);
+    for (final el in mainEl.querySelectorAll('[data-value], a, button, span')) {
+      final dataVal = el.attributes['data-value']?.trim();
+      final text = _normalizeTagText(dataVal ?? el.text);
       if (text == null) continue;
       final upper = text.toUpperCase();
       if (upper == 'SFW') {
@@ -199,7 +200,8 @@ class AudiochanHtmlParser {
         isSfw = false;
       } else if (_audienceRegex.hasMatch(upper)) {
         if (!audienceBadges.contains(upper)) audienceBadges.add(upper);
-      } else if (el.text.trim().startsWith('#') ||
+      } else if (dataVal != null ||
+          el.text.trim().startsWith('#') ||
           (el.attributes['href']?.contains('/tags/') ?? false)) {
         if (!tags.contains(text) && tags.length < 24) {
           tags.add(text);
@@ -370,8 +372,8 @@ class AudiochanHtmlParser {
     dom.Element article, {
     required ContentKind defaultKind,
   }) {
-    final contentLink = article.querySelector('h2 a[href], h3 a[href]') ??
-        article.querySelector('a[href^="/a/"], a[href^="/s/"]');
+    final contentLink = article.querySelector('a[href^="/a/"], a[href^="/s/"]') ??
+        article.querySelector('h2 a[href], h3 a[href]');
     if (contentLink == null) return null;
 
     final href = contentLink.attributes['href']?.trim() ?? '';
@@ -384,7 +386,9 @@ class AudiochanHtmlParser {
     final id = segments[1];
     if (id.isEmpty || (kindSegment != 'a' && kindSegment != 's')) return null;
 
-    final title = _cleanText(contentLink.text) ??
+    // Live audiochan.com structure puts <h2> inside <a href="/a/<slug>">.
+    final title = _cleanText(contentLink.querySelector('h2, h3')?.text) ??
+        _cleanText(contentLink.text) ??
         _cleanText(article.querySelector('h2, h3')?.text) ??
         'Audio #$id';
 
@@ -393,33 +397,85 @@ class AudiochanHtmlParser {
     final tags = <String>[];
     bool isSfw = true;
 
-    for (final chip in article.querySelectorAll('button, a, span')) {
-      if (chip == contentLink) continue;
-      final raw = chip.text.trim();
-      if (raw.isEmpty || raw.length > 36) continue;
-      if (raw.startsWith('+') && raw.toLowerCase().contains('more')) continue;
-
-      final normalized = _normalizeTagText(raw);
-      if (normalized == null) continue;
+    void classifyBadgeOrTag(
+      String rawValue, {
+      required bool isExplicitContentTag,
+      required bool isExplicitStatusTag,
+    }) {
+      final normalized = _normalizeTagText(rawValue);
+      if (normalized == null) return;
       final upper = normalized.toUpperCase();
 
       if (upper == 'SFW') {
         isSfw = true;
       } else if (upper == 'NSFW' || upper == '18+') {
         isSfw = false;
-      } else if (_audienceRegex.hasMatch(upper)) {
+      } else if (_audienceRegex.hasMatch(upper) ||
+          (isExplicitStatusTag && upper.length <= 6)) {
         if (!audienceBadges.contains(upper)) audienceBadges.add(upper);
-      } else if (raw.startsWith('#') ||
-          (chip.attributes['href']?.contains('/tags/') ?? false)) {
-        if (!tags.contains(normalized) && tags.length < 12) {
+      } else if (isExplicitContentTag) {
+        if (!tags.contains(normalized) && tags.length < 16) {
           tags.add(normalized);
         }
       }
     }
 
+    // 1. Live audiochan.com status/content tag toolbars use `data-value="..."`.
+    final statusToolbar = article.querySelector(
+      '[role="toolbar"][aria-label*="status tag"]',
+    );
+    if (statusToolbar != null) {
+      for (final el in statusToolbar.querySelectorAll('[data-value]')) {
+        final v = el.attributes['data-value'] ?? el.text;
+        classifyBadgeOrTag(
+          v,
+          isExplicitContentTag: false,
+          isExplicitStatusTag: true,
+        );
+      }
+    }
+
+    final contentToolbar = article.querySelector(
+      '[role="toolbar"][aria-label*="content tag"]',
+    );
+    if (contentToolbar != null) {
+      for (final el in contentToolbar.querySelectorAll('[data-value]')) {
+        final v = el.attributes['data-value'] ?? el.text;
+        classifyBadgeOrTag(
+          v,
+          isExplicitContentTag: true,
+          isExplicitStatusTag: false,
+        );
+      }
+    }
+
+    // 2. Fallback for generic/SSR HTML or `#Tag` markup.
+    if (audienceBadges.isEmpty && tags.isEmpty) {
+      for (final chip in article.querySelectorAll('[data-value], button, a, span')) {
+        if (chip == contentLink || contentLink.contains(chip)) continue;
+        final dataVal = chip.attributes['data-value']?.trim();
+        final raw = dataVal ?? chip.text.trim();
+        if (raw.isEmpty || raw.length > 36) continue;
+        if (raw.startsWith('+') && raw.toLowerCase().contains('more')) continue;
+
+        final isTagSignal = dataVal != null ||
+            raw.startsWith('#') ||
+            (chip.attributes['href']?.contains('/tags/') ?? false);
+        classifyBadgeOrTag(
+          raw,
+          isExplicitContentTag: isTagSignal,
+          isExplicitStatusTag: false,
+        );
+      }
+    }
+
     final creator = _extractCreator(article);
     final durationLabel = _extractDurationLabel(article);
-    final durationSeconds = parseDurationToSeconds(durationLabel);
+    final sliderMax = article
+        .querySelector('[role="slider"][aria-valuemax]')
+        ?.attributes['aria-valuemax'];
+    final durationSeconds = parseDurationToSeconds(durationLabel) ??
+        (sliderMax != null ? double.tryParse(sliderMax)?.round() : null);
 
     String? excerpt;
     if (kind == ContentKind.script) {
@@ -453,13 +509,16 @@ class AudiochanHtmlParser {
   CreatorInfo _extractCreator(dom.Element container) {
     final userLink = container.querySelector('a[href^="/u/"]');
     final href = userLink?.attributes['href']?.trim();
-    final img = container.querySelector('img[src]');
+    final dataUsername = userLink?.attributes['data-username']?.trim();
+    final img = userLink?.querySelector('img[src]') ??
+        container.querySelector('img[src*="content.audiochan.com"]') ??
+        container.querySelector('img[src]');
     final avatarRaw = img?.attributes['src']?.trim();
     final avatarUrl =
         avatarRaw != null ? _resolveUri(avatarRaw)?.toString() : null;
 
     final rawName = _cleanText(userLink?.text);
-    final username = _cleanUsername(href ?? rawName ?? 'creator');
+    final username = _cleanUsername(dataUsername ?? href ?? rawName ?? 'creator');
 
     final externalLinks = <String, String>{};
     for (final a in container.querySelectorAll('a[href^="http"]')) {
@@ -483,6 +542,13 @@ class AudiochanHtmlParser {
   }
 
   String? _extractDurationLabel(dom.Element container) {
+    final explicit = _cleanText(
+      container.querySelector('[data-audio-player-duration="true"]')?.text,
+    );
+    if (explicit != null && _durationRegex.hasMatch(explicit)) {
+      return explicit;
+    }
+
     String? candidate;
     for (final el in container.querySelectorAll('span, time, div')) {
       if (el.children.isNotEmpty) continue;

@@ -18,11 +18,12 @@ void main() {
   final robotsService = RobotsTxtService();
   final httpClient = RateLimitedHttpClient(robotsService: robotsService);
   final cacheService = CacheService();
+  final renderer = WebViewHtmlPageRenderer();
   final scraperService = AudiochanScraperService(
     httpClient: httpClient,
     cache: cacheService,
     parser: AudiochanHtmlParser(),
-    renderer: WebViewHtmlPageRenderer(),
+    renderer: renderer,
   );
   final repository = DefaultAudiochanRepository(
     scraper: scraperService,
@@ -42,6 +43,7 @@ void main() {
       player: playerService,
       library: libraryService,
       themeController: themeController,
+      renderer: renderer,
     ),
   );
 }
@@ -53,12 +55,14 @@ class AudiochanClientApp extends StatelessWidget {
     required this.player,
     required this.library,
     required this.themeController,
+    this.renderer = const NoopHtmlPageRenderer(),
   });
 
   final AudiochanRepository repository;
   final AudioPlayerService player;
   final LibraryService library;
   final ThemeController themeController;
+  final HtmlPageRenderer renderer;
 
   @override
   Widget build(BuildContext context) {
@@ -69,6 +73,14 @@ class AudiochanClientApp extends StatelessWidget {
           title: 'Audiochan',
           debugShowCheckedModeBanner: false,
           theme: themeController.themeData,
+          builder: (context, child) {
+            return Stack(
+              children: [
+                renderer.buildHiddenHost(),
+                child ?? const SizedBox.shrink(),
+              ],
+            );
+          },
           home: HomeShellScreen(
             repository: repository,
             player: player,

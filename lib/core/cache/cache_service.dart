@@ -50,7 +50,7 @@ class CacheService {
     this._maxMemoryEntries = 64,
   })  : _clock = clock ?? DateTime.now;
 
-  static const String _keyPrefix = 'ac_cache_v1_';
+  static const String _keyPrefix = 'ac_cache_v2_';
 
   SharedPreferences? _prefs;
   final DateTime Function() _clock;

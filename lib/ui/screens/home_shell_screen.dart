@@ -216,6 +216,9 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         builder: (_) => InAppBrowserScreen(
           url: item.pageUrl,
           title: item.title,
+          onResolvedAudioStream: (streamUrl) {
+            widget.player.playItem(item, overrideUrl: streamUrl);
+          },
         ),
       ),
     );

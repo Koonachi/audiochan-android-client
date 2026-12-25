@@ -191,6 +191,48 @@ Crawl-delay: 1
       expect(item.directAudioUrl, 'https://cdn.audiochan.com/demo/track.mp3');
     });
 
+    test('parses exact live audiochan.com DOM (a > h2, data-value tags, data-username, duration)',
+        () {
+      const liveDomHtml = '''
+      <html><body><main>
+        <article>
+          <div role="toolbar" aria-label="Sample Title status tag actions">
+            <span role="button" data-value="F4A"><img src="/icons/tags-icon.svg">F4A</span>
+            <span role="button" data-value="F4M"><img src="/icons/tags-icon.svg">F4M</span>
+            <span role="button" data-value="SFW"><img src="/icons/tags-icon.svg">SFW</span>
+          </div>
+          <a href="/a/sUSmenoKQdolpJyuSD">
+            <h2>Starlight Cabin Rainy Night</h2>
+          </a>
+          <div role="toolbar" aria-label="Sample Title content tag actions">
+            <span role="button" data-value="ASMR"><img src="/icons/tags-icon.svg">ASMR</span>
+            <span role="button" data-value="Sleep Aid"><img src="/icons/tags-icon.svg">Sleep Aid</span>
+            <button type="button">+3 more tags</button>
+          </div>
+          <a data-user-id="uuid-1" data-username="pinkvelvetkat" href="/u/pinkvelvetkat">
+            <img src="https://content.audiochan.com/cdn-cgi/image/width=24/avatar.png" />
+            <span>pinkvelvetkat</span>
+          </a>
+          <div role="slider" aria-valuemax="561.333333"></div>
+          <span data-audio-player-duration="true">9:21</span>
+        </article>
+      </main></body></html>
+      ''';
+
+      final items = parser.parseFeedHtml(liveDomHtml);
+      expect(items, hasLength(1));
+      final item = items.first;
+      expect(item.id, 'sUSmenoKQdolpJyuSD');
+      expect(item.title, 'Starlight Cabin Rainy Night');
+      expect(item.isSitemapStub, isFalse);
+      expect(item.audienceBadges, containsAll(['F4A', 'F4M']));
+      expect(item.isSfw, isTrue);
+      expect(item.tags, containsAll(['ASMR', 'Sleep Aid']));
+      expect(item.creator.username, 'pinkvelvetkat');
+      expect(item.durationLabel, '9:21');
+      expect(item.durationSeconds, 561);
+    });
+
     test('parses detail page with credits, comments, and JSON-LD contentUrl',
         () {
       const detailHtml = '''

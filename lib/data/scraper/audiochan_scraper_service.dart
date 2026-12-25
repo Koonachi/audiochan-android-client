@@ -79,20 +79,16 @@ class AudiochanScraperService {
     } on HtmlStructureChangedException catch (spaErr) {
       // When plain HTTP receives the unhydrated SPA shell and WebView hydration
       // is unavailable (or selectors changed), fall back to the live public
-      // sitemap index (`audios-1.xml`) for audio listings.
+      // sitemap index (`audios-1.xml`) for audio listings WITHOUT caching the
+      // stub list so the next refresh/restart retries live DOM extraction.
       if (kind == ContentKind.audio) {
         final sitemapResult = await _trySitemapFallback(
           queryFilter: trimmedQuery,
           reason: spaErr.isClientRenderedSpa
-              ? 'Live-Index über sitemap.xml geladen (SPA-Rendering auf diesem Gerät nicht verfügbar).'
+              ? 'Live-Index über sitemap.xml geladen (Ziehe zum Aktualisieren für vollständige Titel).'
               : 'Live-Index über sitemap.xml geladen (HTML-Struktur abweichend).',
         );
         if (sitemapResult != null) {
-          await _cache.put(
-            cacheKey,
-            _encodeItemList(sitemapResult.data),
-            feedTtl,
-          );
           return sitemapResult;
         }
       }

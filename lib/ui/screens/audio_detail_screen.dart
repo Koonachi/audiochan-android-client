@@ -92,6 +92,9 @@ class _AudioDetailScreenState extends State<AudioDetailScreen> {
         builder: (_) => InAppBrowserScreen(
           url: item.pageUrl,
           title: item.title,
+          onResolvedAudioStream: (streamUrl) {
+            widget.player.playItem(item, overrideUrl: streamUrl);
+          },
         ),
       ),
     );
