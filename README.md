@@ -1,23 +1,20 @@
-# Audiochan Android Client (Flutter)
+# Audiochan Lite (Android / Flutter)
 
-Ein mobiler Android-Client und `robots.txt`-konformer Scraper für öffentlich zugängliche Inhalte von [audiochan.com](https://audiochan.com), entwickelt mit **Flutter**.
+Ein extrem leichtgewichtiger, optimierter Android-Client für [audiochan.com](https://audiochan.com), entwickelt mit **Flutter**, der das Einfrieren mobiler Browser durch schwere CSS-/Canvas-Effekte verhindert.
 
-## Features
+## Highlights (v2.0.0 — Audiochan Lite)
 
-- **Originalgetreues Design:** Dark Mode (*Classic Dark*), Light Mode (*Classic Light* & *Lavender Dream*) sowie **High-Contrast**-Option basierend auf der CSS-Farbpalette und dem mobilen Layout von `audiochan.com`.
-- **Persistenter Mini-Audio-Player:** Läuft beim Scrollen, Suchen und Tab-Wechsel weiter (`just_audio` + `audio_session`), inklusive gespiegelter Waveform-Seekbar, Speed (`0.75×–2.0×`), Mute, Loop und Warteschlange.
-- **Feed, Kategorien, Suche & Filter:** `Audios` / `Scripts` / `Tags` (mit `Combine tags 0/5`), Sortierung (`For You`, `Trending`, `New`), Filter (`Audience`, `Länge`, SFW/`18+`), Pull-to-Refresh sowie Such-Shortcuts (`u/creator`, `#tag`, `!tag`, `a/`, `s/`).
-- **Bibliothek (Gemerkt, Playlists & Offline-Downloads):**
-  - Eigene lokale Playlists erstellen, umbenennen, verwalten und sequenziell abspielen.
-  - Direkte öffentliche Audio-Links lokal herunterladen und offline direkt von Disk abspielen.
-- **Saubere Scraping-Architektur:**
-  - Strenge Trennung von UI, Repository, Scraper, HTML/XML-Parser (`package:http` + `package:html`) und Audio-Engine.
-  - `robots.txt`-Prüfung (RFC 9309), sequenzielles Rate-Limiting (`>= 1.15 s` bzw. `Crawl-delay`), zweistufiges TTL-Caching mit Offline-Fallback und typisierte Fehlerbehandlung.
-  - Respektiert Cloudflare-Turnstile-Schutz auf Stream-Endpunkten ohne Umgehung (bietet direkten In-App-Browser-Zugriff).
+- **Ultra-Lite / Lite / Original Performance-Modi:**
+  - Entfernt GPU-lastige `backdrop-filter: blur`-Effekte, CSS-Animationen, Transitions, Box-/Text-Shadows und schwere Rive-`<canvas>`-Animationen.
+  - Aktiviert `content-visibility: auto` auf Feed-Karten (`<article>`), sodass Android nur sichtbare Einträge rendert.
+  - Ersetzt im **Ultra-Lite**-Modus riesige SVG-Waveforms durch eine ressourcenschonende, klickbare Fortschrittsleiste (~80 % weniger DOM-Knoten pro Karte).
+  - Erzwingt `loading="lazy"` & `decoding="async"` für Bilder/Avatare.
+- **Volle Website-Funktionalität:** Echte Titel, Tags, Creator, Filter, Suche, Login, persistente Session-Cookies und reguläre Audio-Wiedergabe (ohne Cloudflare-Turnstile-Schutz zu umgehen).
+- **Native Android-Ergonomie:** Echte Android-Zurück-Taste für Web-Navigation, Vollbild-Modus, 1-Tap-RAM/Cache-Reset, dunkler Hintergrund (`#100D18`) ohne weißes Aufblitzen sowie optionaler Handoff an den nativen `just_audio`-Mini-Player.
 
 ## Download (APK)
 
-Die fertige Android-APK (`app-release.apk`) findest du unter **[Releases](https://github.com/Koonachi/audiochan-android-client/releases)**.
+Die fertige Android-APK findest du unter **[Releases](https://github.com/Koonachi/audiochan-android-client/releases)**.
 
 ## Selbst bauen
 

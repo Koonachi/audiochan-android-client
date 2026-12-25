@@ -150,6 +150,7 @@ void main() {
           player: player,
           library: library,
           themeController: theme,
+          useLiteWebApp: false,
         ),
       );
       await tester.pumpAndSettle();
@@ -210,6 +211,44 @@ void main() {
       // Stop playback before teardown
       await player.stopAndDismiss();
       await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'launches Audiochan Lite optimized web shell in Ultra-Lite mode and switches performance tiers',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _FakeAudiochanRepository();
+      final library = LibraryService();
+      final player = AudioPlayerService(enableNativeAudio: false);
+      final theme = ThemeController();
+
+      addTearDown(() {
+        player.dispose();
+        library.dispose();
+      });
+
+      await tester.pumpWidget(
+        AudiochanClientApp(
+          repository: repo,
+          player: player,
+          library: library,
+          themeController: theme,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Starts in Ultra-Lite anti-freeze mode by default
+      expect(find.text('Ultra-Lite'), findsOneWidget);
+
+      // Open Performance settings sheet and switch to Lite
+      await tester.tap(find.byTooltip('Performance-Einstellungen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Audiochan Lite • Performance'), findsOneWidget);
+
+      await tester.tap(find.text('Lite'));
+      await tester.pumpAndSettle();
+      expect(find.text('Lite'), findsOneWidget);
     },
   );
 }
