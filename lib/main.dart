@@ -1,0 +1,82 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'core/cache/cache_service.dart';
+import 'core/network/rate_limited_http_client.dart';
+import 'core/network/robots_txt_service.dart';
+import 'data/repositories/audiochan_repository.dart';
+import 'data/scraper/audiochan_html_parser.dart';
+import 'data/scraper/audiochan_scraper_service.dart';
+import 'data/scraper/dom_renderer_service.dart';
+import 'services/audio_player_service.dart';
+import 'services/library_service.dart';
+import 'ui/screens/home_shell_screen.dart';
+import 'ui/theme/audiochan_theme.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final robotsService = RobotsTxtService();
+  final httpClient = RateLimitedHttpClient(robotsService: robotsService);
+  final cacheService = CacheService();
+  final scraperService = AudiochanScraperService(
+    httpClient: httpClient,
+    cache: cacheService,
+    parser: AudiochanHtmlParser(),
+    renderer: WebViewHtmlPageRenderer(),
+  );
+  final repository = DefaultAudiochanRepository(
+    scraper: scraperService,
+    cache: cacheService,
+    httpClient: httpClient,
+    robotsService: robotsService,
+  );
+  final libraryService = LibraryService(robotsService: robotsService)..load();
+  final playerService = AudioPlayerService(
+    offlinePathResolver: libraryService.getLocalFilePathIfReady,
+  );
+  final themeController = ThemeController()..load();
+
+  runApp(
+    AudiochanClientApp(
+      repository: repository,
+      player: playerService,
+      library: libraryService,
+      themeController: themeController,
+    ),
+  );
+}
+
+class AudiochanClientApp extends StatelessWidget {
+  const AudiochanClientApp({
+    super.key,
+    required this.repository,
+    required this.player,
+    required this.library,
+    required this.themeController,
+  });
+
+  final AudiochanRepository repository;
+  final AudioPlayerService player;
+  final LibraryService library;
+  final ThemeController themeController;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        return MaterialApp(
+          title: 'Audiochan',
+          debugShowCheckedModeBanner: false,
+          theme: themeController.themeData,
+          home: HomeShellScreen(
+            repository: repository,
+            player: player,
+            library: library,
+            themeController: themeController,
+          ),
+        );
+      },
+    );
+  }
+}
